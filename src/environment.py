@@ -123,13 +123,23 @@ class City:
             for c in zone.containers
         ]
 
-        total_waste = sum(c.fill_level for c in containers)
+        container_waste = sum(c.fill_level for c in containers)
+        truck_waste = sum(t.current_load for t in self.trucks)
+
+        total_waste = (
+            container_waste
+            + truck_waste
+            + self.depot_waste
+        )
 
         return {
             "time_step": self.time_step,
             "zones": len(self.zones),
             "containers": len(containers),
             "trucks": len(self.trucks),
+            "container_waste": round(container_waste, 2),
+            "truck_waste": round(truck_waste, 2),
+            "depot_waste": round(self.depot_waste, 2),
             "total_waste": round(total_waste, 2),
             "average_fill_percentage": round(
                 sum(c.fill_percentage for c in containers)
