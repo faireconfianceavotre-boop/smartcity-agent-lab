@@ -137,3 +137,96 @@ class City:
             ),
             "full_containers": sum(c.is_full for c in containers)
         }
+      
+    def collect_zone(self, truck_id, zone_id):
+        """
+        Collect waste from one zone.
+        Containers with the highest fill levels
+        are served first.
+        """
+
+        truck = next(
+            (t for t in self.trucks if t.truck_id == truck_id),
+            None
+        )
+
+        zone = next(
+            (z for z in self.zones if z.zone_id == zone_id),
+            None
+        )
+
+        if truck is None:
+            raise ValueError(f"Unknown truck: {truck_id}")
+
+        if zone is None:
+            raise ValueError(f"Unknown zone: {zone_id}")
+
+        if truck.current_location != config.DEPOT_NAME:
+            raise ValueError("Truck must be at the depot before assignment.")
+
+        truck.current_location = zone_id
+
+        collected = 0
+        collected_containers = []
+
+        # Highest fill level first
+        sorted_containers = sorted(
+            zone.containers,
+            key=lambda c: c.fill_level,
+            reverse=True
+        )
+
+        for container in sorted_containers:
+
+            available = truck.available_capacity
+
+            if available <= 0:
+                break
+
+            amount = min(
+                container.fill_level,
+                available
+            )
+
+            if amount > 0:
+                container.fill_level -= amount
+                truck.current_load += amount
+                collected += amount
+
+                collected_containers.append(
+                    container.container_id
+                )
+
+        return {
+            "truck": truck.truck_id,
+            "zone": zone.zone_id,
+            "collected_waste": round(collected, 2),
+            "containers_served": collected_containers,
+            "truck_load": round(truck.current_load, 2),
+            "remaining_capacity": round(
+                truck.available_capacity, 2
+            )
+        }
+
+    def unload_truck(self, truck_id):
+        """Return a truck to the depot and unload its waste."""
+
+        truck = next(
+            (t for t in self.trucks if t.truck_id == truck_id),
+            None
+        )
+
+        if truck is None:
+            raise ValueError(f"Unknown truck: {truck_id}")
+
+        collected_waste = truck.current_load
+
+        truck.current_load = 0
+        truck.current_location = config.DEPOT_NAME
+
+        return {
+            "truck": truck.truck_id,
+            "unloaded_waste": collected_waste,
+            "current_location": truck.current_location
+        }
+
