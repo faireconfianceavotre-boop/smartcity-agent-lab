@@ -1,4 +1,3 @@
-
 """
 City environment for the Smart City Waste Management project.
 All numerical values are provisional simulation assumptions.
@@ -64,6 +63,7 @@ class City:
         self.name = config.CITY_NAME
         self.zones = []
         self.trucks = []
+        self.depot_waste = 0
 
         self.time_step = 0
 
@@ -137,7 +137,7 @@ class City:
             ),
             "full_containers": sum(c.is_full for c in containers)
         }
-      
+
     def collect_zone(self, truck_id, zone_id):
         """
         Collect waste from one zone.
@@ -221,12 +221,16 @@ class City:
 
         collected_waste = truck.current_load
 
+        # Add unloaded waste to depot inventory
+        self.depot_waste += collected_waste
+
+        # Empty the truck
         truck.current_load = 0
         truck.current_location = config.DEPOT_NAME
 
         return {
             "truck": truck.truck_id,
-            "unloaded_waste": collected_waste,
+            "unloaded_waste": round(collected_waste, 2),
+            "depot_total_waste": round(self.depot_waste, 2),
             "current_location": truck.current_location
         }
-
