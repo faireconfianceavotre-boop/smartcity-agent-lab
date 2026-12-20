@@ -153,6 +153,8 @@ class City:
         Collect waste from one zone.
         Containers with the highest fill levels
         are served first.
+        If the zone holds no waste, the truck does not move
+        and nothing is collected.
         """
 
         truck = next(
@@ -173,6 +175,19 @@ class City:
 
         if truck.current_location != config.DEPOT_NAME:
             raise ValueError("Truck must be at the depot before assignment.")
+
+        # Empty zone: no movement, no collection, truck state unchanged
+        if zone.total_waste <= 0:
+            return {
+                "truck": truck.truck_id,
+                "zone": zone.zone_id,
+                "collected_waste": 0,
+                "containers_served": [],
+                "truck_load": round(truck.current_load, 2),
+                "remaining_capacity": round(
+                    truck.available_capacity, 2
+                )
+            }
 
         truck.current_location = zone_id
 
