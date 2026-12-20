@@ -6,10 +6,15 @@ This module defines:
 - the Message structure exchanged between agents,
 - the abstract BaseAgent class.
 
-Communication is in-memory: an agent delivers a Message directly into the
-inbox of the receiving agent. The Message structure does not depend on the
-transport, so a SPADE/XMPP transport can be added later without changing the
-agents' interface.
+Communication is in-memory: an agent delivers a message directly into the
+inbox of the receiving agent. There is no distributed transport (SPADE/XMPP)
+at this stage.
+
+Two channels coexist:
+- FIPA-ACL: send_message() / receive_message() exchange ACLMessage objects
+  (see acl_message.py); they are stored in acl_inbox.
+- Initial lightweight format: send() / receive() exchange Message objects
+  stored in inbox. It is kept unchanged for compatibility.
 """
 
 from __future__ import annotations
@@ -17,6 +22,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
+
+from .acl_message import ACLMessage
 
 
 class AgentType(Enum):
@@ -71,6 +78,7 @@ class BaseAgent(ABC):
         self.agent_id = agent_id
         self.state = AgentState.IDLE
         self.inbox: list[Message] = []
+        self.acl_inbox: list[ACLMessage] = []
 
     @property
     @abstractmethod
@@ -109,6 +117,58 @@ class BaseAgent(ABC):
         """Return all received messages and empty the inbox."""
 
         messages, self.inbox = self.inbox, []
+
+        return messages
+
+    def send_message(self, receiver: BaseAgent,
+                     message: ACLMessage) -> ACLMessage:
+        """
+        Deliver an ACLMessage to the receiver's ACL inbox (in-memory).
+
+        The sender of the message must be this agent and its receiver must
+        be the given agent.
+        """
+
+        if not isinstance(message, ACLMessage):
+            raise TypeError("message must be an ACLMessage")
+
+        if not isinstance(receiver, BaseAgent):
+            raise TypeError("receiver must be a BaseAgent")
+
+        if message.sender != self.agent_id:
+            raise ValueError(
+                f"Message sender is {message.sender}, "
+                f"not {self.agent_id}"
+            )
+
+        if message.receiver != receiver.agent_id:
+            raise ValueError(
+                f"Message addressed to {message.receiver}, "
+                f"not to {receiver.agent_id}"
+            )
+
+        receiver.receive_message(message)
+
+        return message
+
+    def receive_message(self, message: ACLMessage) -> None:
+        """Store an ACLMessage addressed to this agent."""
+
+        if not isinstance(message, ACLMessage):
+            raise TypeError("message must be an ACLMessage")
+
+        if message.receiver != self.agent_id:
+            raise ValueError(
+                f"Message addressed to {message.receiver}, "
+                f"not to {self.agent_id}"
+            )
+
+        self.acl_inbox.append(message)
+
+    def read_acl_messages(self) -> list[ACLMessage]:
+        """Return all received ACL messages and empty the ACL inbox."""
+
+        messages, self.acl_inbox = self.acl_inbox, []
 
         return messages
 
